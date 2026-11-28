@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lernzoo</title>
+<meta name="description" content="Lern-App für die 1. Klasse in Bayern: Mathe, Deutsch, Sachunterricht, Musik und Kunst spielerisch mit Tieren, Goldmünzen, Kristallen und Pokalen.">
+<meta name="theme-color" content="#fff8ec">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Lernzoo">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Fredoka:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div id="app">
+  <main id="main"></main>
+  <nav class="tabbar" id="tabbar" hidden></nav>
+</div>
+<noscript><p style="padding:20px">Bitte JavaScript aktivieren, um den Lernzoo zu benutzen.</p></noscript>
+<script src="data.js?v=1"></script>
+<script src="games.js?v=1"></script>
+<script src="app.js?v=1"></script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
+</body>
+</html>
