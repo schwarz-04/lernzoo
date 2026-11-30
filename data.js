@@ -364,42 +364,56 @@ const TRASH = [
   ['den alten Schwamm', '🧽', 'rest', 3], ['das benutzte Pflaster', '🩹', 'rest', 3], ['die alte Zahnbürste', '🪥', 'rest', 3],
 ];
 
-// Musik
-const INSTRUMENTS = [['Trommel', '🥁'], ['Gitarre', '🎸'], ['Klavier', '🎹'], ['Trompete', '🎺'], ['Geige', '🎻'], ['Saxofon', '🎷'], ['Akkordeon', '🪗'], ['Glocke', '🔔']];
-const INSTR_Q = [
-  [3, 'Auf welchem Instrument zupft man Saiten?', '🎸 Gitarre', ['🥁 Trommel', '🎺 Trompete']],
-  [3, 'In welches Instrument bläst man hinein?', '🎺 Trompete', ['🎹 Klavier', '🥁 Trommel']],
-  [3, 'Welches Instrument hat schwarze und weiße Tasten?', '🎹 Klavier', ['🎻 Geige', '🎺 Trompete']],
-  [3, 'Welches Instrument spielt man mit einem Bogen?', '🎻 Geige', ['🥁 Trommel', '🎷 Saxofon']],
-  [3, 'Auf welches Instrument schlägt man mit Schlägeln?', '🥁 Trommel', ['🎸 Gitarre', '🎹 Klavier']],
-  [3, 'Welches Instrument zieht man auseinander und drückt es zusammen?', '🪗 Akkordeon', ['🎺 Trompete', '🥁 Trommel']],
-];
-
-// Kunst: Farben
-const COLORS = { Rot: '#e53935', Blau: '#1e63d6', Gelb: '#fdd835', Grün: '#2e9d4a', Orange: '#fb8c00', Lila: '#8e44ad', Rosa: '#f48fb1', Braun: '#8d5524', Schwarz: '#222222', Weiß: '#ffffff', Grau: '#9e9e9e' };
-const COLOR_OF = [['eine Banane', '🍌', 'Gelb'], ['das Gras', '🌿', 'Grün'], ['der Himmel an einem Sonnentag', '🌤️', 'Blau'], ['eine Erdbeere', '🍓', 'Rot'], ['der Schnee', '⛄', 'Weiß'], ['eine Karotte', '🥕', 'Orange'], ['Schokolade', '🍫', 'Braun'], ['ein Frosch', '🐸', 'Grün'], ['ein Feuerwehrauto', '🚒', 'Rot'], ['eine Aubergine', '🍆', 'Lila'], ['ein Schweinchen', '🐷', 'Rosa'], ['eine Zitrone', '🍋', 'Gelb'], ['ein Zylinder', '🎩', 'Schwarz'], ['ein Elefant', '🐘', 'Grau']];
-const MIX = [['Blau', 'Gelb', 'Grün'], ['Rot', 'Gelb', 'Orange'], ['Rot', 'Blau', 'Lila'], ['Rot', 'Weiß', 'Rosa'], ['Schwarz', 'Weiß', 'Grau']];
-
-// Bewegungspause
-const MOVES = [
-  ['🐸', 'Hüpfe 5-mal wie ein Frosch!'], ['🦩', 'Stehe wie ein Flamingo auf einem Bein. Zähle bis 10!'], ['🐘', 'Stampfe 8-mal wie ein Elefant!'],
-  ['🐇', 'Hoppel wie ein Hase einmal im Kreis!'], ['🐻', 'Strecke dich ganz groß wie ein Bär!'], ['🦀', 'Laufe 4 Schritte seitwärts wie ein Krebs!'],
-  ['🐍', 'Schlängle deine Arme wie eine Schlange!'], ['🦒', 'Mach dich lang wie eine Giraffe und schau nach oben!'], ['🐧', 'Watschel 6 Schritte wie ein Pinguin!'],
-  ['🐒', 'Kratz dich wie ein Affe und mach 3 Affen-Sprünge!'], ['🦅', 'Breite die Arme aus und flieg wie ein Adler!'], ['🐢', 'Gehe ganz langsam wie eine Schildkröte!'],
-  ['🐱', 'Mach einen Katzenbuckel und strecke dich!'], ['🐝', 'Summe wie eine Biene und flieg einmal durchs Zimmer!'],
-];
-
-// Zoo: Tiere, die man mit Münzen (c) oder Kristallen (k) kaufen kann
+// Zoo: Tiere, die man mit Münzen (c) oder Kristallen (k) kaufen kann.
+// p = Mehrzahl, f = Futter, das das Tier mag, w = 1 lebt im Wasser, w = 2 mag Land und Wasser, s = Größe
 const ZOO = [
-  { id: 'hase', e: '🐰', n: 'Hase', c: 10 }, { id: 'kueken', e: '🐥', n: 'Küken', c: 10 }, { id: 'frosch', e: '🐸', n: 'Frosch', c: 15 },
-  { id: 'schildkroete', e: '🐢', n: 'Schildkröte', c: 15 }, { id: 'igel', e: '🦔', n: 'Igel', c: 20 }, { id: 'pinguin', e: '🐧', n: 'Pinguin', c: 20 },
-  { id: 'fuchs', e: '🦊', n: 'Fuchs', c: 25 }, { id: 'papagei', e: '🦜', n: 'Papagei', c: 25 }, { id: 'flamingo', e: '🦩', n: 'Flamingo', c: 25 },
-  { id: 'koala', e: '🐨', n: 'Koala', c: 30 }, { id: 'panda', e: '🐼', n: 'Panda', c: 30 }, { id: 'kaenguru', e: '🦘', n: 'Känguru', c: 30 },
-  { id: 'affe', e: '🐒', n: 'Affe', c: 30 }, { id: 'krake', e: '🐙', n: 'Krake', c: 30 }, { id: 'zebra', e: '🦓', n: 'Zebra', c: 35 },
-  { id: 'giraffe', e: '🦒', n: 'Giraffe', c: 35 }, { id: 'krokodil', e: '🐊', n: 'Krokodil', c: 40 }, { id: 'nilpferd', e: '🦛', n: 'Nilpferd', c: 40 },
-  { id: 'elefant', e: '🐘', n: 'Elefant', c: 40 }, { id: 'tiger', e: '🐯', n: 'Tiger', c: 45 }, { id: 'loewe', e: '🦁', n: 'Löwe', c: 45 },
-  { id: 'delfin', e: '🐬', n: 'Delfin', c: 50 }, { id: 'wal', e: '🐳', n: 'Wal', c: 50 }, { id: 'pfau', e: '🦚', n: 'Pfau', k: 2 },
-  { id: 'dino', e: '🦖', n: 'Dino', k: 3 }, { id: 'einhorn', e: '🦄', n: 'Einhorn', k: 4 }, { id: 'drache', e: '🐉', n: 'Drache', k: 5 },
+  { id: 'hase', e: '🐰', n: 'Hase', p: 'Hasen', c: 10, f: ['gemuese', 'blaetter'], s: 34 },
+  { id: 'kueken', e: '🐥', n: 'Küken', p: 'Küken', c: 10, f: ['koerner', 'insekten'], s: 30 },
+  { id: 'frosch', e: '🐸', n: 'Frosch', p: 'Frösche', c: 15, f: ['insekten'], w: 2, s: 30 },
+  { id: 'schildkroete', e: '🐢', n: 'Schildkröte', p: 'Schildkröten', c: 15, f: ['gemuese', 'blaetter', 'obst'], w: 2, s: 34 },
+  { id: 'igel', e: '🦔', n: 'Igel', p: 'Igel', c: 20, f: ['insekten'], s: 32 },
+  { id: 'pinguin', e: '🐧', n: 'Pinguin', p: 'Pinguine', c: 20, f: ['fisch'], w: 2, s: 38 },
+  { id: 'fuchs', e: '🦊', n: 'Fuchs', p: 'Füchse', c: 25, f: ['fleisch', 'insekten', 'obst'], s: 40 },
+  { id: 'papagei', e: '🦜', n: 'Papagei', p: 'Papageien', c: 25, f: ['obst', 'koerner'], s: 36 },
+  { id: 'flamingo', e: '🦩', n: 'Flamingo', p: 'Flamingos', c: 25, f: ['fisch'], w: 2, s: 44 },
+  { id: 'koala', e: '🐨', n: 'Koala', p: 'Koalas', c: 30, f: ['blaetter'], s: 38 },
+  { id: 'panda', e: '🐼', n: 'Panda', p: 'Pandas', c: 30, f: ['blaetter'], s: 44 },
+  { id: 'kaenguru', e: '🦘', n: 'Känguru', p: 'Kängurus', c: 30, f: ['blaetter'], s: 46 },
+  { id: 'affe', e: '🐒', n: 'Affe', p: 'Affen', c: 30, f: ['obst', 'insekten'], s: 40 },
+  { id: 'krake', e: '🐙', n: 'Krake', p: 'Kraken', c: 30, f: ['fisch'], w: 1, s: 38 },
+  { id: 'zebra', e: '🦓', n: 'Zebra', p: 'Zebras', c: 35, f: ['blaetter'], s: 50 },
+  { id: 'giraffe', e: '🦒', n: 'Giraffe', p: 'Giraffen', c: 35, f: ['blaetter'], s: 60 },
+  { id: 'krokodil', e: '🐊', n: 'Krokodil', p: 'Krokodile', c: 40, f: ['fleisch', 'fisch'], w: 2, s: 50 },
+  { id: 'nilpferd', e: '🦛', n: 'Nilpferd', p: 'Nilpferde', c: 40, f: ['blaetter'], w: 2, s: 54 },
+  { id: 'elefant', e: '🐘', n: 'Elefant', p: 'Elefanten', c: 40, f: ['blaetter', 'obst', 'gemuese'], s: 62 },
+  { id: 'tiger', e: '🐯', n: 'Tiger', p: 'Tiger', c: 45, f: ['fleisch'], s: 46 },
+  { id: 'loewe', e: '🦁', n: 'Löwe', p: 'Löwen', c: 45, f: ['fleisch'], s: 48 },
+  { id: 'delfin', e: '🐬', n: 'Delfin', p: 'Delfine', c: 50, f: ['fisch'], w: 1, s: 44 },
+  { id: 'wal', e: '🐳', n: 'Wal', p: 'Wale', c: 50, f: ['fisch'], w: 1, s: 50 },
+  { id: 'pfau', e: '🦚', n: 'Pfau', p: 'Pfaue', k: 2, f: ['koerner', 'insekten'], s: 48 },
+  { id: 'dino', e: '🦖', n: 'Dino', p: 'Dinos', k: 3, f: ['fleisch'], s: 58 },
+  { id: 'einhorn', e: '🦄', n: 'Einhorn', p: 'Einhörner', k: 4, f: ['obst', 'gemuese'], s: 50 },
+  { id: 'drache', e: '🐉', n: 'Drache', p: 'Drachen', k: 5, f: ['fleisch', 'fisch'], s: 58 },
+];
+// Futter: Preis in Münzen
+const FOODS = [
+  { id: 'gemuese', e: '🥕', n: 'Gemüse', c: 2 }, { id: 'blaetter', e: '🌿', n: 'Blätter und Heu', c: 2 }, { id: 'obst', e: '🍎', n: 'Obst', c: 2 },
+  { id: 'koerner', e: '🌾', n: 'Körner', c: 2 }, { id: 'insekten', e: '🐛', n: 'Insekten', c: 3 }, { id: 'fisch', e: '🐟', n: 'Fisch', c: 3 }, { id: 'fleisch', e: '🍖', n: 'Fleisch', c: 4 },
+];
+// Gegenstände für den Zoo; a = was die Tiere damit machen
+const ZOO_ITEMS = [
+  { id: 'ball', e: '⚽', n: 'Spielball', c: 15, a: 'ball', s: 30 },
+  { id: 'teddy', e: '🧸', n: 'Kuscheltier', c: 20, a: 'cuddle', s: 34 },
+  { id: 'huette', e: '🛖', n: 'Hundehütte', c: 30, a: 'sleep', s: 56 },
+  { id: 'baum', e: '🌳', n: 'Kletterbaum', c: 35, a: 'climb', s: 84 },
+  { id: 'napf', e: '🥣', n: 'Futternapf', c: 10, a: 'eat', s: 30 },
+  { id: 'blumen', e: '🌻', n: 'Blumenbeet', c: 10, a: 'smell', s: 34 },
+  { id: 'stamm', e: '🪵', n: 'Baumstamm', c: 12, a: 'sit', s: 40 },
+  { id: 'zelt', e: '⛺', n: 'Schlafzelt', c: 25, a: 'sleep', s: 54 },
+  { id: 'brunnen', e: '⛲', n: 'Brunnen', c: 40, a: 'drink', s: 58 },
+  { id: 'ballons', e: '🎈', n: 'Luftballons', c: 12, a: 'smell', s: 34 },
+  { id: 'karussell', e: '🎠', n: 'Karussell', c: 50, a: 'ride', s: 60 },
+  { id: 'burg', e: '🏰', n: 'Spielburg', c: 60, a: 'sleep', s: 70 },
 ];
 const BUDDIES = [
   { id: 'fuchs', e: '🦊', n: 'Fuchs Finn' }, { id: 'baer', e: '🐻', n: 'Bär Bruno' }, { id: 'hase', e: '🐰', n: 'Hase Hoppel' },

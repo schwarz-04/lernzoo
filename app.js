@@ -2,22 +2,21 @@
 'use strict';
 
 // ---------- Speicher ----------
-const KEY = 'lernzoo-v1', PICS = 'lernzoo-bilder';
+const KEY = 'lernzoo-v1';
 const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayOffset = n => { const d = new Date(); d.setDate(d.getDate() + n); return today(d); };
 const fresh = () => ({
   v: 1, name: '', buddy: 'fuchs', coins: 0, crystals: 0, earned: 0, crystalsEarned: 0, zoo: [], trophies: {}, topics: {}, days: {},
-  rounds: 0, perfect: 0, moves: 0, pics: 0, streak: { last: '', n: 0 }, goal: { day: '', rounds: 0, claimed: false }, last: null,
+  rounds: 0, perfect: 0, fed: 0, pets: {}, items: [], streak: { last: '', n: 0 }, goal: { day: '', rounds: 0, claimed: false }, last: null,
   settings: { autoSpeak: true, sound: true, rate: 0.95, roundLen: 8, unlockAll: false },
 });
 let S;
 function load() {
   try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { S = fresh(); }
   S.settings = Object.assign(fresh().settings, S.settings);
+  S.zoo.forEach(id => { if (!S.pets[id]) S.pets[id] = { s: 70, t: Date.now(), love: 0, known: false }; });
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
-function loadPics() { try { return JSON.parse(localStorage.getItem(PICS) || '[]'); } catch (e) { return []; } }
-function savePics(p) { try { localStorage.setItem(PICS, JSON.stringify(p)); return true; } catch (e) { return false; } }
 const topicState = id => (S.topics[id] = S.topics[id] || { best: [0, 0, 0], plays: 0, right: 0, total: 0, lvl: 1 });
 const dayState = (d = today()) => (S.days[d] = S.days[d] || { t: 0, r: 0, rounds: 0, sub: {} });
 const buddy = () => BUDDIES.find(b => b.id === S.buddy) || BUDDIES[0];
@@ -79,6 +78,7 @@ const sfx = {
 };
 
 // ---------- Hilfen ----------
+function setOn(sel, el) { document.querySelectorAll(sel).forEach(x => x.classList.remove('on')); el && el.classList.add('on'); }
 const $ = s => document.querySelector(s);
 const main = () => $('#main');
 const stars = (n, max = 3) => '<span class="stars">' + Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}">★</i>`).join('') + '</span>';
@@ -105,11 +105,11 @@ function tabbar(on) {
   if (!on) { tb.hidden = true; return; }
   tb.hidden = false;
   const tabs = [['home', '📚', 'Lernen'], ['zoo', '🦁', 'Mein Zoo'], ['trophies', '🏆', 'Pokale'], ['progress', '📊', 'Fortschritt']];
-  tb.innerHTML = tabs.map(([id, i, l]) => `<button class="tab ${view === id || (id === 'home' && view === 'subject') ? 'on' : ''}" data-a="go" data-v="${id}"><span class="ti">${i}</span>${l}</button>`).join('');
+  tb.innerHTML = tabs.map(([id, i, l]) => `<button class="tab ${view === id || (id === 'home' && view === 'subject') ? 'on' : ''}" data-a="go" data-v="${id}"><span class="ti">${i}${id === 'zoo' && S.zoo.length && hungryCount() ? '<i class="tdot"></i>' : ''}</span>${l}</button>`).join('');
 }
 function go(v, opt = {}) {
   Speech.stop(); clearTimers(); view = v; ctx = opt; main().scrollTop = 0;
-  ({ home: renderHome, subject: renderSubject, zoo: renderZoo, trophies: renderTrophies, progress: renderProgress, parents: renderParentsGate, settings: renderSettings, onboard: renderOnboard, paint: renderPaint, move: renderMove }[v])();
+  ({ home: renderHome, subject: renderSubject, zoo: renderZoo, trophies: renderTrophies, progress: renderProgress, parents: renderParentsGate, settings: renderSettings, onboard: renderOnboard }[v])();
 }
 let timers = [];
 const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
@@ -121,7 +121,7 @@ function renderOnboard() {
   const step = ctx.step || 1;
   if (step === 1) {
     main().innerHTML = `<div class="wrap onboard"><div class="hero">🦁🐘🦒</div><h1>Willkommen im Lernzoo!</h1>
-      <p class="lead">Hier lernst du Mathe, Deutsch, Sachunterricht, Musik und Kunst. Für jede richtige Aufgabe bekommst du Goldmünzen und kannst Tiere für deinen eigenen Zoo sammeln.</p>
+      <p class="lead">Hier lernst du Mathe, Deutsch und Sachunterricht. Für jede richtige Aufgabe bekommst du Goldmünzen und kannst Tiere für deinen eigenen Zoo sammeln.</p>
       <label class="field-l">Wie heißt du?<input id="nm" maxlength="20" autocomplete="off" placeholder="Dein Name" value="${S.name || ''}"></label>
       <button class="btn big primary" data-a="ob2">Weiter ▶</button></div>`;
     Speech.say('Willkommen im Lernzoo! Wie heißt du? Ein Erwachsener kann deinen Namen eintippen.');
@@ -146,10 +146,11 @@ function renderHome() {
     <div class="goal card"><div class="ring" style="--p:${pct}"><span>${Math.min(g.rounds, goalN)}/${goalN}</span></div>
       <div><b>Tagesziel: ${goalN} Runden</b><p class="muted small">${g.claimed ? 'Geschafft! Du hast heute einen Kristall 💎 bekommen.' : 'Schaffe 3 Runden und bekomme einen Kristall 💎.'}</p></div>
       ${S.streak.n > 1 && S.streak.last >= dayOffset(-1) ? `<span class="flame">🔥 ${S.streak.n}</span>` : ''}</div>
+    ${S.zoo.length && hungryCount() ? `<button class="card cont hungry" data-a="go" data-v="zoo"><span class="ci">🍽️</span><div><small class="muted">Mein Zoo</small><b>${hungryCount() === 1 ? 'Ein Tier hat' : hungryCount() + ' Tiere haben'} Hunger! Verdiene Münzen für Futter.</b></div><span class="go">▶</span></button>` : ''}
     ${lastT ? `<button class="card cont" data-a="topic" data-id="${lastT.id}"><span class="ci">${lastT.icon}</span><div><small class="muted">Weiter üben</small><b>${lastT.name}</b></div><span class="go">▶</span></button>` : ''}
     <div class="subjects">${SUBJECTS.map(s => {
       const p = subjProgress(s);
-      return `<button class="subj" style="--c:${s.color};--cs:${s.soft}" data-a="subject" data-id="${s.id}"><span class="si">${s.icon}</span><b>${s.name}</b><span class="sbar"><i style="width:${Math.round(p * 100)}%"></i></span></button>`;
+      return `<button class="subj" style="--c:${s.color};--cs:${s.soft}" data-a="subject" data-id="${s.id}"><span class="si">${s.icon}</span><span class="sn"><b>${s.name}</b><span class="sbar"><i style="width:${Math.round(p * 100)}%"></i></span></span></button>`;
     }).join('')}</div>
   </div>`;
 }
@@ -174,8 +175,6 @@ function renderSubject() {
 }
 function openTopic(id) {
   const t = TOPICS[id];
-  if (t.special === 'paint') return go('paint');
-  if (t.special === 'move') return go('move');
   const st = topicState(id), s = subjOf(t.subject);
   let rec = 1; for (let l = 1; l <= 3; l++) if (levelUnlocked(id, l)) rec = l;
   for (let l = 1; l <= 3; l++) if (levelUnlocked(id, l) && st.best[l - 1] < 3) { rec = l; break; }
@@ -484,17 +483,18 @@ const TROPHIES = [
   { id: 'z1', i: '🐣', n: 'Zoo eröffnet', d: 'Kaufe dein erstes Zootier.', c: () => S.zoo.length >= 1 },
   { id: 'z10', i: '🦒', n: 'Zoodirektor', d: 'Habe 10 Tiere im Zoo.', c: () => S.zoo.length >= 10 },
   { id: 'zall', i: '🦄', n: 'Alle Tiere', d: 'Sammle alle Tiere für deinen Zoo.', c: () => S.zoo.length >= ZOO.length },
-  { id: 'all', i: '🌈', n: 'Entdecker', d: 'Spiele in jedem Fach mindestens ein Thema.', c: () => SUBJECTS.every(s => s.topics.some(t => topicState(t.id).plays > 0)) },
+  { id: 'f10', i: '🥕', n: 'Tierpfleger', d: 'Füttere deine Tiere 10-mal.', c: () => S.fed >= 10 },
+  { id: 'f50', i: '🍖', n: 'Futtermeister', d: 'Füttere deine Tiere 50-mal.', c: () => S.fed >= 50 },
+  { id: 'i3', i: '⚽', n: 'Spielplatz', d: 'Kaufe 3 Spielsachen für den Zoo.', c: () => S.items.length >= 3 },
+  { id: 'iall', i: '🎠', n: 'Traumzoo', d: 'Kaufe alle Spielsachen für den Zoo.', c: () => S.items.length >= ZOO_ITEMS.length },
+  { id: 'all', i: '🌈', n: 'Entdecker', d: 'Spiele in Mathe, Deutsch und Sachunterricht.', c: () => SUBJECTS.every(s => s.topics.some(t => topicState(t.id).plays > 0)) },
   { id: 'ma', i: '🔢', n: 'Mathe-Entdecker', d: 'Spiele jedes Mathe-Thema.', c: () => played('mathe') },
   { id: 'de', i: '📖', n: 'Lese-Entdecker', d: 'Spiele jedes Deutsch-Thema.', c: () => played('deutsch') },
   { id: 'hs', i: '🌍', n: 'Sach-Entdecker', d: 'Spiele jedes Thema im Sachunterricht.', c: () => played('hsu') },
-  { id: 'mu', i: '🎵', n: 'Musik-Entdecker', d: 'Spiele jedes Musik-Thema.', c: () => played('musik') },
   { id: 'zh', i: '🏠', n: 'Zahlenhaus-Meister', d: '3 Sterne in Zahlenhäuser, Stufe 3.', c: () => topicState('haus').best[2] >= 3 },
   { id: 'pm', i: '🧮', n: 'Rechenkönig', d: '3 Sterne in Plus und Minus, Stufe 3.', c: () => topicState('plus').best[2] >= 3 && topicState('minus').best[2] >= 3 },
   { id: 'ab', i: '🔠', n: 'ABC-Profi', d: '3 Sterne im ABC, Stufe 3.', c: () => topicState('abc').best[2] >= 3 },
   { id: 'le', i: '🦉', n: 'Lese-Eule', d: '3 Sterne in Wörter lesen, Stufe 3.', c: () => topicState('lesen').best[2] >= 3 },
-  { id: 'ku', i: '🖼️', n: 'Künstler', d: 'Male und speichere 3 Bilder.', c: () => S.pics >= 3 },
-  { id: 'sp', i: '🤸', n: 'Sportskanone', d: 'Mache 5 Bewegungspausen.', c: () => S.moves >= 5 },
 ];
 function checkTrophies() {
   const got = [];
@@ -511,39 +511,195 @@ function renderTrophies() {
 }
 
 // ---------- Zoo ----------
+// Tiere laufen frei herum, spielen mit gekauften Gegenständen, haben Hunger und werden gefüttert.
+const POND = { x: 22, y: 78, rx: 17, ry: 12 };
+const ITEM_SLOTS = [[64, 52], [86, 58], [47, 60], [72, 73], [91, 84], [54, 88], [34, 51], [11, 51], [78, 92], [40, 72], [60, 66], [24, 58]];
+const inPond = (x, y, f = 1) => ((x - POND.x) / (POND.rx * f)) ** 2 + ((y - POND.y) / (POND.ry * f)) ** 2 <= 1;
+const isNight = () => { const h = new Date().getHours(); return h >= 20 || h < 7; };
+const petOf = id => (S.pets[id] = S.pets[id] || { s: 70, t: Date.now(), love: 0, known: false });
+const satt = id => { const p = petOf(id); return Math.max(0, Math.min(100, p.s - (Date.now() - p.t) / 3600000 * 2.5)); };
+const hungryCount = () => S.zoo.filter(id => satt(id) < 35).length;
+const foodOf = id => FOODS.find(f => f.id === id);
+let Z = null;
+
+function landPoint() { let x, y, k = 0; do { x = rnd(6, 94); y = rnd(46, 95); } while ((inPond(x, y, 1.25) || ITEM_SLOTS.slice(0, S.items.length).some(([a, b]) => Math.abs(a - x) < 5 && Math.abs(b - y) < 4)) && k++ < 40); return [x, y]; }
+function waterPoint() { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 0.7; return [POND.x + Math.cos(a) * POND.rx * r, POND.y + 3 + Math.sin(a) * POND.ry * r * 0.8]; }
+
 function renderZoo() {
   tabbar(true);
-  const own = ZOO.filter(z => S.zoo.includes(z.id));
-  const spots = own.map((z, i) => { const x = (i * 37 + 11) % 86 + 2, y = Math.floor(i / 5) * 54 + ((i * 23) % 22) + 18; return `<button class="zanimal" style="left:${x}%;top:${y}px;animation-delay:${(i % 5) * 0.3}s" data-a="zooanimal" data-id="${z.id}">${z.e}</button>`; }).join('');
-  const h = Math.max(200, Math.ceil(own.length / 5) * 54 + 90);
+  const own = ZOO.filter(z => S.zoo.includes(z.id)), night = isNight(), tab = ctx.tab || 'tiere';
+  const items = S.items.map((id, i) => ({ ...ZOO_ITEMS.find(x => x.id === id), x: ITEM_SLOTS[i][0], y: ITEM_SLOTS[i][1] }));
+  const hungry = hungryCount();
   main().innerHTML = `<div class="wrap"><div class="top"><h1>🦁 Mein Zoo</h1></div>${header()}
-    <div class="zoo" style="height:${h}px"><div class="zsky">☁️ <span>☀️</span></div><span class="zdeco d1">🌳</span><span class="zdeco d2">🌷</span><span class="zdeco d3">🌲</span><span class="zdeco d4">🪨</span>
-      ${own.length ? spots : '<p class="zempty">Dein Zoo ist noch leer.<br>Kaufe dein erstes Tier mit Goldmünzen!</p>'}</div>
-    <h2>Tiere kaufen</h2>
-    <div class="shop">${ZOO.map(z => {
+    <div class="zoo ${night ? 'night' : ''}" id="zoo">
+      <div class="zsun">${night ? '🌙' : '☀️'}</div><div class="zcloud c1">☁️</div><div class="zcloud c2">☁️</div>${night ? '<div class="zstars">✨ ⭐ ✨ ⭐ ✨</div>' : '<div class="zbfly">🦋</div>'}
+      <div class="zhill h1"></div><div class="zhill h2"></div><div class="zgrass"></div><div class="zpath"></div>
+      <div class="zpond" style="left:${POND.x - POND.rx}%;top:${POND.y - POND.ry}%;width:${POND.rx * 2}%;height:${POND.ry * 2}%"><span class="lily">🪷</span><i class="rip r1"></i><i class="rip r2"></i></div>
+      <span class="zdeco" style="left:4%;top:40%">🌲</span><span class="zdeco" style="left:95%;top:44%">🌳</span><span class="zdeco sm" style="left:44%;top:96%">🌷</span><span class="zdeco sm" style="left:3%;top:97%">🌼</span>
+      ${items.map((it, i) => `<span class="zitem" id="item-${i}" style="left:${it.x}%;top:${it.y}%;font-size:${it.s}px;z-index:${Math.round(it.y)}">${it.e}</span>`).join('')}
+      ${own.map(z => `<button class="za" id="za-${z.id}" data-a="pet" data-id="${z.id}" aria-label="${z.n}"><span class="zbub"></span><span class="zflip"><span class="zbody" style="font-size:${z.s}px">${z.e}</span></span></button>`).join('')}
+      ${own.length ? '' : '<p class="zempty">Dein Zoo ist noch leer.<br>Kaufe dein erstes Tier mit Goldmünzen!</p>'}
+    </div>
+    ${own.length ? `<p class="zhint">${hungry ? `🍽️ <b>${hungry} ${hungry === 1 ? 'Tier hat' : 'Tiere haben'} Hunger!</b> ` : ''}Tippe auf ein Tier, um es zu füttern oder zu streicheln.</p>` : ''}
+    <div class="seg"><button class="${tab === 'tiere' ? 'on' : ''}" data-a="zootab" data-t="tiere">🐾 Tiere</button><button class="${tab === 'dinge' ? 'on' : ''}" data-a="zootab" data-t="dinge">🎁 Spielsachen</button></div>
+    <div class="shop ${tab === 'tiere' ? '' : 'hide'}" id="shop-tiere">${ZOO.map(z => {
       const has = S.zoo.includes(z.id), price = z.k ? `${z.k} 💎` : `${z.c} 🪙`, can = z.k ? S.crystals >= z.k : S.coins >= z.c;
-      return `<button class="sitem ${has ? 'own' : can ? '' : 'poor'}" data-a="${has ? 'zooanimal' : 'buy'}" data-id="${z.id}"><span class="se">${z.e}</span><b>${z.n}</b><span class="price">${has ? '✓ Im Zoo' : price}</span></button>`;
+      return `<button class="sitem ${has ? 'own' : can ? '' : 'poor'}" data-a="${has ? 'pet' : 'buy'}" data-id="${z.id}"><span class="se">${z.e}</span><b>${z.n}</b><span class="price">${has ? (satt(z.id) < 35 ? '🍽️ Hunger' : '✓ Im Zoo') : price}</span></button>`;
+    }).join('')}</div>
+    <div class="shop ${tab === 'dinge' ? '' : 'hide'}" id="shop-dinge">${ZOO_ITEMS.map(it => {
+      const has = S.items.includes(it.id);
+      return `<button class="sitem ${has ? 'own' : S.coins >= it.c ? '' : 'poor'}" data-a="${has ? 'itemhas' : 'buyitem'}" data-id="${it.id}"><span class="se">${it.e}</span><b>${it.n}</b><span class="price">${has ? '✓ Im Zoo' : it.c + ' 🪙'}</span></button>`;
     }).join('')}</div></div>`;
-  Speech.say(own.length ? `In deinem Zoo leben ${own.length} ${own.length === 1 ? 'Tier' : 'Tiere'}.` : 'Dein Zoo ist noch leer. Kaufe ein Tier mit deinen Goldmünzen!');
+  Z = { anim: {}, items };
+  own.forEach((z, i) => {
+    const el = $('#za-' + z.id), [x, y] = z.w === 1 ? waterPoint() : landPoint();
+    Z.anim[z.id] = { z, el, x, y };
+    place(Z.anim[z.id], x, y, 0);
+    later(() => zooAct(z.id), 400 + i * 350);
+  });
+  if (!ctx.quiet) Speech.say(own.length ? (hungry ? `${hungry === 1 ? 'Ein Tier hat' : hungry + ' Tiere haben'} Hunger. Tippe auf ein Tier, um es zu füttern.` : `In deinem Zoo leben ${own.length} ${own.length === 1 ? 'Tier' : 'Tiere'}.`) : 'Dein Zoo ist noch leer. Kaufe ein Tier mit deinen Goldmünzen!');
+}
+function place(a, x, y, dur) {
+  const el = a.el; if (!el) return;
+  if (dur) { el.style.transition = `left ${dur}s linear, top ${dur}s linear`; if (Math.abs(x - a.x) > 1) el.classList.toggle('right', x > a.x); }
+  else el.style.transition = 'none';
+  el.style.left = x + '%'; el.style.top = y + '%'; el.style.zIndex = Math.round(y) + 5;
+  a.x = x; a.y = y;
+}
+function moveTo(a, x, y, cb, speed) {
+  const box = $('#zoo'); if (!box) return;
+  const px = Math.hypot((x - a.x) * box.clientWidth / 100, (y - a.y) * box.clientHeight / 100);
+  const sp = speed || (satt(a.z.id) < 35 ? 22 : 42), dur = Math.max(0.3, px / sp);
+  a.el.classList.add('walk'); place(a, x, y, dur);
+  later(() => { a.el.classList.remove('walk'); cb && cb(); }, dur * 1000 + 50);
+}
+function zbubble(a, txt, ms = 2200) {
+  const b = a.el && a.el.querySelector('.zbub'); if (!b) return;
+  b.textContent = txt; b.classList.add('show'); later(() => b.classList.remove('show'), ms);
+}
+function hearts(x, y, n = 5, em = '❤️') {
+  const box = $('#zoo'); if (!box) return;
+  for (let i = 0; i < n; i++) { const h = document.createElement('span'); h.className = 'zheart'; h.textContent = em; h.style.left = `calc(${x}% + ${rnd(-22, 22)}px)`; h.style.top = `calc(${y}% - ${rnd(30, 50)}px)`; h.style.animationDelay = i * 0.12 + 's'; box.appendChild(h); setTimeout(() => h.remove(), 1800); }
+}
+function animOnce(el, cls, ms) { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); }
+function zooAct(id) {
+  if (view !== 'zoo' || !Z || !Z.anim[id]) return;
+  const a = Z.anim[id], z = a.z, next = ms => later(() => zooAct(id), ms);
+  if (a.el.classList.contains('busy')) return next(1500);
+  if (isNight() && Math.random() < 0.75) { a.el.classList.add('sleepy'); zbubble(a, '💤', 5000); return next(rnd(5000, 8000)); }
+  a.el.classList.remove('sleepy', 'inside');
+  const hungry = satt(id) < 35, r = Math.random();
+  if (hungry && r < 0.35) { zbubble(a, '🍽️', 2600); animOnce(a.el.querySelector('.zbody'), 'sad', 2000); return next(rnd(2500, 4000)); }
+  if (z.w === 1) { const [x, y] = waterPoint(); return moveTo(a, x, y, () => next(rnd(800, 2500)), 26); }
+  if (z.w === 2 && r < 0.3) { const [x, y] = waterPoint(); return moveTo(a, x, y, () => { zbubble(a, '💦', 1500); next(rnd(1500, 3000)); }); }
+  if (Z.items.length && r < 0.62) {
+    const k = rnd(0, Z.items.length - 1), it = Z.items[k], side = Math.random() < 0.5 ? -1 : 1;
+    const tx = Math.min(95, Math.max(5, it.x + side * (it.s / 14 + 3))), ty = Math.min(96, it.y + 1);
+    return moveTo(a, tx, ty, () => doItem(a, it, k, () => next(rnd(1200, 3000))));
+  }
+  if (r < 0.85) { const [x, y] = landPoint(); return moveTo(a, x, y, () => next(rnd(600, 2200))); }
+  const body = a.el.querySelector('.zbody');
+  const pickIdle = pick(['hop', 'spin', 'happy']);
+  if (pickIdle === 'happy') { animOnce(body, 'hop', 700); hearts(a.x, a.y, 2, satt(id) > 70 ? '❤️' : '🎵'); }
+  else animOnce(body, pickIdle, 900);
+  next(rnd(1200, 2500));
+}
+function doItem(a, it, k, done) {
+  const body = a.el.querySelector('.zbody'), itEl = $('#item-' + k);
+  switch (it.a) {
+    case 'ball': animOnce(itEl, 'kick', 1200); animOnce(body, 'hop', 700); zbubble(a, '⚽', 1200); return later(done, 1300);
+    case 'cuddle': hearts(a.x, a.y, 4); zbubble(a, '🥰', 1600); return later(done, 1800);
+    case 'sleep': a.el.classList.add('inside'); zbubble(a, '💤', 3500); return later(() => { a.el.classList.remove('inside'); done(); }, 3800);
+    case 'climb': { const ox = a.x, oy = a.y; return moveTo(a, it.x + rnd(-3, 3), it.y - 14, () => { zbubble(a, '😄', 1800); later(() => moveTo(a, ox, oy, done, 60), 2200); }, 50); }
+    case 'eat': animOnce(body, 'chomp', 1600); zbubble(a, '😋', 1500); return later(done, 1700);
+    case 'drink': animOnce(body, 'chomp', 1400); zbubble(a, '💧', 1500); return later(done, 1600);
+    case 'sit': return moveTo(a, it.x, it.y - 5, () => { zbubble(a, '😊', 1600); later(done, 2200); }, 40);
+    case 'ride': animOnce(itEl, 'spin', 1600); animOnce(body, 'spin', 1600); zbubble(a, '🤩', 1500); return later(done, 1800);
+    default: hearts(a.x, a.y, 3, '✨'); zbubble(a, '😍', 1500); return later(done, 1700);
+  }
+}
+
+// Tier-Karte: füttern und streicheln
+function openPet(id) {
+  const z = ZOO.find(x => x.id === id), p = petOf(id), s = Math.round(satt(id));
+  const col = s < 35 ? 'var(--bad)' : s < 70 ? 'var(--coin)' : 'var(--ok)';
+  const likes = z.f.map(f => foodOf(f).e + ' ' + foodOf(f).n).join(', ');
+  sheet(`<div class="petsheet"><div class="petbig" id="petbig">${z.e}</div><h2>${z.n}</h2>
+    <div class="meter"><span>🍽️ Satt</span><div class="mbar"><i style="width:${Math.max(4, s)}%;background:${col}"></i></div><b>${s < 35 ? 'Hunger!' : s < 70 ? 'geht so' : 'satt'}</b></div>
+    <div class="meter"><span>❤️ Freundschaft</span><div class="love">${'❤️'.repeat(Math.min(5, Math.floor(p.love / 3)))}${'🤍'.repeat(5 - Math.min(5, Math.floor(p.love / 3)))}</div></div>
+    <p class="muted center">${p.known ? `${z.p} fressen gern: ${likes}` : `Was fressen ${z.p}? Probier es aus!`}</p>
+    <h3 class="center">Futter kaufen <span class="pill coin">🪙 <b>${S.coins}</b></span></h3>
+    <div class="foods">${FOODS.map(f => `<button class="food" data-a="feed" data-id="${id}" data-f="${f.id}"><span>${f.e}</span><small>${f.n}</small><b>${f.c} 🪙</b></button>`).join('')}</div>
+    <button class="btn big" data-a="stroke" data-id="${id}">🤚 Streicheln</button></div>`);
+  Speech.say(s < 35 ? `Ich habe Hunger! Was fressen ${z.p}?` : `Hallo! Ich bin dein ${z.n === 'Giraffe' || z.n === 'Schildkröte' || z.n === 'Krake' ? 'e' : ''} ${z.n}.`.replace(' e ', 'e '));
+}
+function feed(id, fid, btn) {
+  const z = ZOO.find(x => x.id === id), f = foodOf(fid), p = petOf(id), big = $('#petbig');
+  if (satt(id) >= 92) { animOnce(big, 'hop', 700); Speech.say('Danke, ich bin schon ganz satt!'); toast('😊 Schon satt!'); return; }
+  if (!z.f.includes(fid)) {
+    animOnce(big, 'shake', 500); sfx.wrong(); p.known = true; save();
+    const likes = sayList(z.f.map(x => foodOf(x).n));
+    Speech.say(`Igitt, ${f.n} mag ich nicht! ${z.p} fressen lieber ${likes}.`);
+    toast(`🙅 ${z.p} fressen lieber ${z.f.map(x => foodOf(x).e).join(' ')}`, 2600); return;
+  }
+  if (S.coins < f.c) { Speech.say('Dafür reichen deine Münzen nicht. Löse ein paar Aufgaben, dann kannst du Futter kaufen!'); toast('🪙 Zu wenig Münzen'); return; }
+  S.coins -= f.c; const now = satt(id);
+  p.s = Math.min(100, now + 40); p.t = Date.now(); p.love++; p.known = true; S.fed = (S.fed || 0) + 1;
+  const nt = checkTrophies(); save(); sfx.coin();
+  const fly = document.createElement('span'); fly.className = 'flyfood'; fly.textContent = f.e;
+  const r1 = btn.getBoundingClientRect(), r2 = big.getBoundingClientRect();
+  fly.style.left = r1.left + r1.width / 2 + 'px'; fly.style.top = r1.top + 'px';
+  fly.style.setProperty('--dx', (r2.left + r2.width / 2 - r1.left - r1.width / 2) + 'px'); fly.style.setProperty('--dy', (r2.top + r2.height / 2 - r1.top) + 'px');
+  document.body.appendChild(fly); setTimeout(() => fly.remove(), 800);
+  setTimeout(() => { animOnce(big, 'chomp', 1500); sfx.right(); }, 650);
+  Speech.say(`Mmh, lecker! ${z.p} fressen gern ${f.n}.`);
+  setTimeout(() => { if ($('#petbig')) openPet(id); nt.forEach(t => toast(`${t.i} Neuer Pokal: <b>${t.n}</b>`, 3000)); const a = Z && Z.anim[id]; if (a) { hearts(a.x, a.y, 4); zbubble(a, '😋', 2000); } }, 2000);
+}
+function strokePet(id) {
+  const p = petOf(id), big = $('#petbig'); p.love++; save();
+  animOnce(big, 'hop', 700); sfx.right();
+  const r = big.getBoundingClientRect();
+  for (let i = 0; i < 4; i++) { const h = document.createElement('span'); h.className = 'flyheart'; h.textContent = '❤️'; h.style.left = r.left + r.width / 2 + rnd(-40, 40) + 'px'; h.style.top = r.top + 20 + 'px'; h.style.animationDelay = i * 0.1 + 's'; document.body.appendChild(h); setTimeout(() => h.remove(), 1500); }
+  Speech.say(pick(['Das gefällt mir!', 'Schön, du bist mein Freund!', 'Hihi, das kitzelt!']));
+  const a = Z && Z.anim[id]; if (a) hearts(a.x, a.y, 3);
+  setTimeout(() => { if ($('#petbig')) openPet(id); }, 1300);
 }
 function buy(id) {
   const z = ZOO.find(x => x.id === id), can = z.k ? S.crystals >= z.k : S.coins >= z.c;
   if (!can) {
     const miss = z.k ? z.k - S.crystals : z.c - S.coins;
-    Speech.say(`Für ${z.n === 'Einhorn' ? 'das' : ''} ${z.n} brauchst du noch ${miss} ${z.k ? (miss === 1 ? 'Kristall' : 'Kristalle') : 'Goldmünzen'}. Löse weiter Aufgaben!`);
+    Speech.say(`Dafür brauchst du noch ${miss} ${z.k ? (miss === 1 ? 'Kristall' : 'Kristalle') : 'Goldmünzen'}. Löse weiter Aufgaben!`);
     toast(`Dir fehlen noch ${miss} ${z.k ? '💎' : '🪙'}`); return;
   }
   sheet(`<div class="buy"><span class="se huge">${z.e}</span><h2>${z.n} kaufen?</h2><p class="lead">Das kostet ${z.k ? z.k + ' 💎' : z.c + ' 🪙'}.</p>
     <div class="row center gap"><button class="btn big" data-a="closesheet">Nein</button><button class="btn big primary" data-a="buyok" data-id="${z.id}">Ja, kaufen!</button></div></div>`);
-  Speech.say(`Möchtest du ${z.n} kaufen?`);
+  Speech.say(`Möchtest du ${z.p === z.n ? 'das Tier' : z.n} kaufen?`);
 }
 function buyOk(id) {
   const z = ZOO.find(x => x.id === id);
   if (z.k) S.crystals -= z.k; else S.coins -= z.c;
-  S.zoo.push(z.id); const nt = checkTrophies(); save(); closeSheet();
-  sfx.fanfare(); confetti(); renderZoo();
-  Speech.say(`Juhu! ${z.n} wohnt jetzt in deinem Zoo.${nt.length ? ' Und du hast einen neuen Pokal!' : ''}`);
+  S.zoo.push(z.id); S.pets[z.id] = { s: 80, t: Date.now(), love: 0, known: false };
+  const nt = checkTrophies(); save(); closeSheet();
+  sfx.fanfare(); confetti(); go('zoo', { tab: 'tiere', quiet: true });
+  Speech.say(`Juhu! ${z.n} wohnt jetzt in deinem Zoo. Tippe darauf, um es zu füttern.${nt.length ? ' Und du hast einen neuen Pokal!' : ''}`);
+  const a = Z && Z.anim[id]; if (a) { a.el.classList.add('new'); later(() => hearts(a.x, a.y, 6, '✨'), 300); }
   nt.forEach(t => toast(`${t.i} Neuer Pokal: <b>${t.n}</b>`, 3000));
+}
+function buyItem(id) {
+  const it = ZOO_ITEMS.find(x => x.id === id);
+  if (S.coins < it.c) { const miss = it.c - S.coins; Speech.say(`Dafür brauchst du noch ${miss} Goldmünzen. Löse weiter Aufgaben!`); toast(`Dir fehlen noch ${miss} 🪙`); return; }
+  sheet(`<div class="buy"><span class="se huge">${it.e}</span><h2>${it.n} kaufen?</h2><p class="lead">Das kostet ${it.c} 🪙. Deine Tiere können damit spielen.</p>
+    <div class="row center gap"><button class="btn big" data-a="closesheet">Nein</button><button class="btn big primary" data-a="buyitemok" data-id="${it.id}">Ja, kaufen!</button></div></div>`);
+  Speech.say(`Möchtest du ${it.n} kaufen?`);
+}
+function buyItemOk(id) {
+  const it = ZOO_ITEMS.find(x => x.id === id);
+  S.coins -= it.c; S.items.push(id); const nt = checkTrophies(); save(); closeSheet();
+  sfx.fanfare(); go('zoo', { tab: 'dinge', quiet: true });
+  const el = $('#item-' + (S.items.length - 1)); if (el) el.classList.add('new');
+  Speech.say(`Toll! ${it.n} steht jetzt in deinem Zoo.${nt.length ? ' Und du hast einen neuen Pokal!' : ''}`);
+  nt.forEach(t => toast(`${t.i} Neuer Pokal: <b>${t.n}</b>`, 3000));
+  $('#zoo') && $('#zoo').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 // ---------- Fortschritt ----------
@@ -565,79 +721,10 @@ function renderProgress() {
       return `<details class="card subjp" style="--c:${s.color};--cs:${s.soft}"><summary><span class="si">${s.icon}</span><span class="sn"><b>${s.name}</b><span class="sbar"><i style="width:${Math.round(p * 100)}%"></i></span></span><span class="sv">${maxStars ? `★ ${gotStars}/${maxStars}` : ''}</span></summary>
         <div class="tlist">${s.topics.map(t => {
           const st = topicState(t.id);
-          if (t.special) return `<div class="trow"><span>${t.icon} ${t.name}</span><span class="muted small">${t.special === 'paint' ? S.pics + ' Bilder' : S.moves + '-mal'}</span></div>`;
           return `<div class="trow"><span>${t.icon} ${t.name}</span><span class="tl">${st.best.map(stars).join('')}</span><span class="muted small acc">${st.total ? Math.round(st.right / st.total * 100) + ' %' : '–'}</span></div>`;
         }).join('')}</div></details>`;
     }).join('')}
   </div>`;
-}
-
-// ---------- Malatelier ----------
-let paint = null;
-function renderPaint() {
-  tabbar(false);
-  const cols = ['#222222', '#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa', '#f48fb1', '#8d5524', '#ffffff'];
-  const stamps = ['🐶', '🐱', '🐰', '🦊', '🐻', '🦁', '🐸', '🐟', '🦋', '🌸', '🌳', '☀️', '⭐', '❤️', '🏠', '🚗'];
-  const pics = loadPics();
-  main().innerHTML = `<div class="wrap paint"><div class="top"><button class="iconbtn" data-a="subject" data-id="kunst" aria-label="Zurück">◀</button><h1>🖌️ Malatelier</h1><span></span></div>
-    <div class="pbox"><canvas id="pc"></canvas></div>
-    <div class="ptools">${cols.map((c, i) => `<button class="pcol ${i === 1 ? 'on' : ''}" style="background:${c}" data-a="pcol" data-c="${c}" aria-label="Farbe"></button>`).join('')}</div>
-    <div class="ptools">${[6, 14, 28].map((w, i) => `<button class="psize ${i === 1 ? 'on' : ''}" data-a="psize" data-w="${w}" aria-label="Pinsel"><i style="width:${w}px;height:${w}px"></i></button>`).join('')}
-      <button class="ptool" data-a="perase">🧽</button><button class="ptool" data-a="pundo">↩️</button><button class="ptool" data-a="pclear">🗑️</button></div>
-    <div class="ptools stamps">${stamps.map(s => `<button class="pstamp" data-a="pstamp" data-s="${s}">${s}</button>`).join('')}</div>
-    <button class="btn big primary" data-a="psave">💾 Bild speichern</button>
-    ${pics.length ? `<h2>Deine Bilder</h2><div class="gallery">${pics.map((p, i) => `<div class="gpic"><img src="${p}" alt="Bild ${i + 1}"><button class="iconbtn sm" data-a="pdel" data-i="${i}" aria-label="Löschen">✕</button></div>`).join('')}</div>` : ''}
-  </div>`;
-  const c = $('#pc'), w = Math.min($('.pbox').clientWidth, 720), h = Math.round(w * 0.72), dpr = window.devicePixelRatio || 1;
-  c.width = w * dpr; c.height = h * dpr; c.style.width = w + 'px'; c.style.height = h + 'px';
-  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
-  paint = { c, g, w, h, color: cols[1], size: 14, stamp: null, hist: [], drawing: false };
-  const pos = e => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  const snap = () => { try { paint.hist.push(g.getImageData(0, 0, c.width, c.height)); if (paint.hist.length > 15) paint.hist.shift(); } catch (e) { } };
-  c.onpointerdown = e => {
-    c.setPointerCapture(e.pointerId); snap(); const [x, y] = pos(e);
-    if (paint.stamp) { g.font = `${paint.size * 3 + 20}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(paint.stamp, x, y); sfx.tap(); return; }
-    paint.drawing = true; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = paint.color; g.lineWidth = paint.size; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 0.1, y); g.stroke();
-  };
-  c.onpointermove = e => { if (!paint.drawing) return; const [x, y] = pos(e); g.lineTo(x, y); g.stroke(); };
-  c.onpointerup = c.onpointercancel = () => { paint.drawing = false; };
-  Speech.say('Male ein Bild! Du kannst Farben und Tier-Stempel auswählen.');
-}
-function setOn(sel, el) { document.querySelectorAll(sel).forEach(x => x.classList.remove('on')); el && el.classList.add('on'); }
-function paintSave() {
-  const small = document.createElement('canvas'); small.width = 360; small.height = Math.round(360 * paint.h / paint.w);
-  const sg = small.getContext('2d'); sg.drawImage(paint.c, 0, 0, small.width, small.height);
-  const pics = loadPics(); pics.unshift(small.toDataURL('image/jpeg', 0.7)); while (pics.length > 12) pics.pop();
-  if (!savePics(pics)) { toast('Der Speicher ist voll. Lösche ein altes Bild.'); return; }
-  S.pics++; const ds = dayState(); ds.pics = (ds.pics || 0) + 1;
-  let msg = 'Dein Bild ist gespeichert!';
-  if (ds.pics <= 3) { addCoins(3); msg += ' Du bekommst 3 Goldmünzen.'; sfx.coin(); }
-  const nt = checkTrophies(); save(); sfx.fanfare(); toast('🖼️ ' + msg); nt.forEach(t => toast(`${t.i} Neuer Pokal: <b>${t.n}</b>`, 3000));
-  Speech.say(msg); renderPaint();
-}
-
-// ---------- Bewegungspause ----------
-let mv = null;
-function renderMove() {
-  tabbar(false);
-  if (!ctx.step) { mv = { list: sample(MOVES, 5), i: 0, coins: 0 }; ctx.step = 1; }
-  if (mv.i >= mv.list.length) {
-    S.moves++; const nt = checkTrophies(); save(); sfx.fanfare(); confetti();
-    main().innerHTML = `<div class="wrap result"><div class="rbuddy">🤸</div><h1>Super bewegt!</h1><p class="lead">Jetzt kann dein Kopf wieder gut lernen.</p>
-      <div class="gains"><span class="pill coin big">+${mv.coins} 🪙</span></div>${nt.map(t => `<p class="rnote trophy">${t.i} Neuer Pokal: <b>${t.n}</b></p>`).join('')}
-      <div class="rbtns"><button class="btn big primary" data-a="go" data-v="home">📚 Weiter lernen</button><button class="btn big" data-a="moveagain">🔁 Nochmal</button></div></div>`;
-    Speech.say('Super bewegt! Jetzt kann dein Kopf wieder gut lernen.'); return;
-  }
-  const [e, txt] = mv.list[mv.i], secs = 15;
-  main().innerHTML = `<div class="wrap move"><div class="top"><button class="iconbtn" data-a="subject" data-id="sport" aria-label="Zurück">✕</button><span class="muted">Übung ${mv.i + 1} von ${mv.list.length}</span><span class="pill coin">🪙 ${S.coins}</span></div>
-    <div class="mvpic">${e}</div><h1 class="center">${txt}</h1>
-    <div class="timer" id="timer" style="--p:0"><span id="tsec">${secs}</span></div>
-    <button class="btn big primary" id="mvdone" data-a="movedone" disabled>Geschafft! ✔</button></div>`;
-  Speech.say(txt);
-  let left = secs;
-  const tick = () => { left--; const t = $('#timer'); if (!t) return; t.style.setProperty('--p', (secs - left) / secs); $('#tsec').textContent = Math.max(0, left); if (left <= 0) { $('#mvdone').disabled = false; sfx.right(); } else later(tick, 1000); };
-  later(tick, 1000);
-  later(() => { const b = $('#mvdone'); if (b) b.disabled = false; }, 5000);
 }
 
 // ---------- Eltern ----------
@@ -667,7 +754,7 @@ function renderSettings() {
       <button class="btn" data-a="export">⬇️ Sicherung herunterladen</button>
       <label class="btn filebtn">⬆️ Sicherung laden<input type="file" id="imp" accept=".json,application/json" hidden></label>
       <button class="btn danger" data-a="reset">🗑️ Alles zurücksetzen</button></div>
-    <div class="card"><h3>Über den Lernzoo</h3><p class="small">Die Inhalte orientieren sich am LehrplanPLUS Grundschule Bayern für die Jahrgangsstufen 1/2, mit Schwerpunkt auf der 1. Klasse: Zahlen bis 20, Zahlzerlegung im Zahlenhaus, Plus und Minus, Formen, Lagebeziehungen, Muster und Geld; Anlaute, Buchstaben, Silben, Reime und erstes Lesen; Verkehr, Körper, Ernährung, Tiere, Pflanzen, Jahreszeiten, Zeit, Umwelt und Miteinander; dazu Musik, Kunst und Bewegung.</p>
+    <div class="card"><h3>Über den Lernzoo</h3><p class="small">Die Inhalte orientieren sich am LehrplanPLUS Grundschule Bayern für die Jahrgangsstufen 1/2, mit Schwerpunkt auf der 1. Klasse: Zahlen bis 20, Zahlzerlegung im Zahlenhaus, Plus und Minus, Formen, Lagebeziehungen, Muster und Geld; Anlaute, Buchstaben, Silben, Reime und erstes Lesen; Verkehr, Körper, Ernährung, Tiere, Pflanzen, Jahreszeiten, Zeit, Umwelt und Miteinander.</p>
       <p class="small muted">Tipp: Über „Teilen → Zum Home-Bildschirm“ (Safari) oder „App installieren“ (Chrome) wird der Lernzoo zur App, die auch offline funktioniert.</p></div></div>`;
 }
 
@@ -695,17 +782,13 @@ const actions = {
   obdone: () => { S.onboarded = true; save(); go('home'); },
   buy: d => buy(d.id),
   buyok: d => buyOk(d.id),
-  zooanimal: (d, el) => { const z = ZOO.find(x => x.id === d.id); el.classList.remove('jump'); void el.offsetWidth; el.classList.add('jump'); sfx.tap(); Speech.say(z.n); },
-  pcol: (d, el) => { paint.color = d.c; paint.stamp = null; setOn('.pcol', el); setOn('.pstamp', null); },
-  psize: (d, el) => { paint.size = +d.w; setOn('.psize', el); },
-  perase: () => { paint.color = '#ffffff'; paint.stamp = null; setOn('.pcol', null); setOn('.pstamp', null); },
-  pstamp: (d, el) => { paint.stamp = d.s; setOn('.pstamp', el); },
-  pundo: () => { const h = paint.hist.pop(); if (h) paint.g.putImageData(h, 0, 0); },
-  pclear: () => { paint.hist.push(paint.g.getImageData(0, 0, paint.c.width, paint.c.height)); paint.g.fillStyle = '#fff'; paint.g.fillRect(0, 0, paint.w, paint.h); },
-  psave: () => paintSave(),
-  pdel: d => { const p = loadPics(); p.splice(+d.i, 1); savePics(p); renderPaint(); },
-  movedone: () => { addCoins(1); mv.coins++; sfx.coin(); save(); mv.i++; renderMove(); },
-  moveagain: () => { ctx.step = 0; renderMove(); },
+  pet: d => openPet(d.id),
+  feed: (d, el) => feed(d.id, d.f, el),
+  stroke: d => strokePet(d.id),
+  zootab: (d, el) => { ctx.tab = d.t; setOn('.seg button', el); $('#shop-tiere').classList.toggle('hide', d.t !== 'tiere'); $('#shop-dinge').classList.toggle('hide', d.t !== 'dinge'); },
+  buyitem: d => buyItem(d.id),
+  buyitemok: d => buyItemOk(d.id),
+  itemhas: d => { const it = ZOO_ITEMS.find(x => x.id === d.id); Speech.say(`${it.n} steht schon in deinem Zoo.`); toast(`${it.e} Schon im Zoo`); },
   gateok: () => { if (+$('#gate').value === ctx.gate) go('settings'); else { toast('Leider falsch.'); renderParentsGate(); } },
   setbuddy: (d, el) => { S.buddy = d.id; setOn('.buddy-pick', el); save(); },
   testvoice: () => { S.settings.rate = +$('#srate').value; Speech.say('Hallo! So klinge ich im Lernzoo.'); },
@@ -714,10 +797,10 @@ const actions = {
     save(); toast('✔️ Gespeichert'); go('home');
   },
   export: () => {
-    const blob = new Blob([JSON.stringify({ app: 'lernzoo', data: S, pics: loadPics() })], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: 'lernzoo', data: S })], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `lernzoo-sicherung-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   },
-  reset: () => { if (confirm('Wirklich alle Münzen, Tiere, Pokale und den Fortschritt löschen?')) { localStorage.removeItem(KEY); localStorage.removeItem(PICS); load(); go('onboard'); } },
+  reset: () => { if (confirm('Wirklich alle Münzen, Tiere, Pokale und den Fortschritt löschen?')) { localStorage.removeItem(KEY); load(); go('onboard'); } },
 };
 function confirmQuit() {
   if (R.i === 0) return true;
@@ -731,7 +814,7 @@ document.addEventListener('change', e => {
   if (e.target.id !== 'imp') return;
   const f = e.target.files[0]; if (!f) return;
   const rd = new FileReader();
-  rd.onload = () => { try { const j = JSON.parse(rd.result); if (j.app !== 'lernzoo') throw 0; S = Object.assign(fresh(), j.data); save(); if (j.pics) savePics(j.pics); toast('✔️ Sicherung geladen'); go('home'); } catch (err) { toast('Diese Datei ist keine Lernzoo-Sicherung.'); } };
+  rd.onload = () => { try { const j = JSON.parse(rd.result); if (j.app !== 'lernzoo') throw 0; S = Object.assign(fresh(), j.data); save(); toast('✔️ Sicherung geladen'); go('home'); } catch (err) { toast('Diese Datei ist keine Lernzoo-Sicherung.'); } };
   rd.readAsText(f);
 });
 

@@ -110,12 +110,12 @@ M.blitz = lvl => {
   else { n = rnd(6, 20); vis = field(n, 20); }
   return { kind: 'choice', q: 'Blitzblick! Wie viele Punkte waren es?', say: 'Blitzblick! Schau genau hin. Wie viele Punkte sind es?', vis, flash: true, opts: numOpts(n, 1, lvl === 3 ? 20 : lvl === 2 ? 10 : 6, lvl === 1 ? 3 : 4), ans: n, layout: 'num', key: 'b' + n };
 };
-M.haus = lvl => {
+M.haus = lvl => { // kleine Zahlenhäuser mit 2–3 Stockwerken
   const roof = lvl === 1 ? rnd(3, 6) : rnd(5, 10);
-  const all = []; for (let a = 0; a <= roof; a++) all.push([a, roof - a]);
-  const rows = (lvl === 1 ? all : sample(all, Math.min(all.length, 5)).sort((x, y) => x[0] - y[0]));
+  const all = []; for (let a = 1; a < roof; a++) all.push([a, roof - a]);
+  const rows = sample(all, lvl === 1 ? 2 : 3).sort((x, y) => x[0] - y[0]);
   const blanks = rows.map(() => Math.random() < 0.5 ? 0 : 1);
-  return { kind: 'house', q: lvl === 3 ? 'Welche Zahl gehört aufs Dach? Fülle dann das Zahlenhaus.' : `Fülle das Zahlenhaus mit der ${roof}.`, say: lvl === 3 ? 'Schau dir das unterste Stockwerk an. Welche Zahl gehört aufs Dach? Dann fülle alle Stockwerke.' : `Im Dach wohnt die ${roof}. Welche Zahlen fehlen in den Stockwerken? Zusammen ergeben sie immer ${roof}.`, roof, rows, blanks, roofHidden: lvl === 3, key: 'h' + roof };
+  return { kind: 'house', q: lvl === 3 ? 'Welche Zahl gehört aufs Dach? Fülle dann das Zahlenhaus.' : `Fülle das Zahlenhaus mit der ${roof}.`, say: lvl === 3 ? 'Schau dir das oberste Stockwerk an. Welche Zahl gehört aufs Dach? Dann fülle die anderen Stockwerke.' : `Im Dach wohnt die ${roof}. Welche Zahlen fehlen? Zusammen ergeben sie immer ${roof}.`, roof, rows, blanks, roofHidden: lvl === 3, key: 'h' + roof + rows.join() };
 };
 M.zahlenstrahl = lvl => {
   const max = lvl === 1 ? 10 : 20, len = 6, start = rnd(0, max - len + 1);
@@ -402,63 +402,6 @@ H.muell = lvl => {
   return { kind: 'choice', q: `Wohin gehört ${t[0]}?`, vis: `<div class="bigpic">${t[1]}</div>`, opts: binsFor.map(b => ({ v: b, h: `<span class="otext">${BINS[b]}</span>`, s: strip(BINS[b]) })), ans: t[2], layout: 'text', sayOpts: true, key: 'mu' + t[0] };
 };
 
-// ---------- Musik ----------
-const MU = {};
-MU.hochtief = lvl => {
-  if (lvl === 1) {
-    const hi = Math.random() < 0.5, f = hi ? rnd(900, 1300) : rnd(110, 180);
-    return { kind: 'choice', q: 'Ist der Ton hoch oder tief?', sound: { type: 'tone', seq: [[f, 0.9]] }, opts: [{ v: 1, h: '<span class="opic">🐭</span><span class="olab">hoch</span>', s: 'hoch' }, { v: 0, h: '<span class="opic">🐻</span><span class="olab">tief</span>', s: 'tief' }], ans: hi ? 1 : 0, layout: 'pic two', key: 'ht' + f };
-  }
-  if (lvl === 2) {
-    const a = rnd(200, 700), b = a * pick([0.6, 0.7, 1.4, 1.6]);
-    return { kind: 'choice', q: 'Welcher Ton war höher?', sound: { type: 'tone', seq: [[a, 0.7], [0, 0.35], [b, 0.7]] }, opts: [{ v: 1, h: '<span class="onum">1</span><span class="olab">der erste</span>', s: 'der erste' }, { v: 2, h: '<span class="onum">2</span><span class="olab">der zweite</span>', s: 'der zweite' }], ans: a > b ? 1 : 2, layout: 'pic two', key: 'h2' + a };
-  }
-  const up = Math.random() < 0.5, base = [262, 294, 330, 392, 440, 523];
-  const seq = (up ? base.slice(0, 5) : base.slice(1).reverse()).map(f => [f, 0.32]);
-  return { kind: 'choice', q: 'Geht die Melodie nach oben oder nach unten?', sound: { type: 'tone', seq }, opts: [{ v: 1, h: '<span class="opic">⬆️</span><span class="olab">nach oben</span>', s: 'nach oben' }, { v: 0, h: '<span class="opic">⬇️</span><span class="olab">nach unten</span>', s: 'nach unten' }], ans: up ? 1 : 0, layout: 'pic two', key: 'h3' + up + Math.random() };
-};
-MU.laut = lvl => {
-  if (lvl === 1) {
-    const first = Math.random() < 0.5;
-    return { kind: 'choice', q: 'Welcher Ton war lauter?', sound: { type: 'tone', seq: [[440, 0.7, first ? 0.6 : 0.06], [0, 0.35], [440, 0.7, first ? 0.06 : 0.6]] }, opts: [{ v: 1, h: '<span class="onum">1</span><span class="olab">der erste</span>', s: 'der erste' }, { v: 2, h: '<span class="onum">2</span><span class="olab">der zweite</span>', s: 'der zweite' }], ans: first ? 1 : 2, layout: 'pic two', key: 'la' + Math.random() };
-  }
-  if (lvl === 2) {
-    const fast = Math.random() < 0.5, gap = fast ? 0.12 : 0.6;
-    const seq = []; for (let i = 0; i < 6; i++) { seq.push([330, 0.12]); seq.push([0, gap]); }
-    return { kind: 'choice', q: 'Ist das schnell oder langsam?', sound: { type: 'tone', seq }, opts: [{ v: 1, h: '<span class="opic">🐇</span><span class="olab">schnell</span>', s: 'schnell' }, { v: 0, h: '<span class="opic">🐢</span><span class="olab">langsam</span>', s: 'langsam' }], ans: fast ? 1 : 0, layout: 'pic two', key: 'sl' + Math.random() };
-  }
-  const long = Math.random() < 0.5;
-  return { kind: 'choice', q: 'Ist der Ton lang oder kurz?', sound: { type: 'tone', seq: [[392, long ? 1.8 : 0.15]] }, opts: [{ v: 1, h: '<span class="opic">🐍</span><span class="olab">lang</span>', s: 'lang' }, { v: 0, h: '<span class="opic">🐜</span><span class="olab">kurz</span>', s: 'kurz' }], ans: long ? 1 : 0, layout: 'pic two', key: 'lk' + Math.random() };
-};
-MU.klopfen = lvl => {
-  const n = lvl === 1 ? rnd(1, 4) : lvl === 2 ? rnd(2, 6) : rnd(4, 8), speed = lvl === 3 ? 0.28 : 0.45;
-  return { kind: 'choice', q: 'Wie oft schlägt die Trommel? Zähle mit!', vis: '<div class="bigpic">🥁</div>', sound: { type: 'drum', n, speed }, opts: numOpts(n, 1, 9, lvl === 1 ? 3 : 4), ans: n, layout: 'num', key: 'k' + n };
-};
-MU.instrumente = lvl => {
-  if (lvl === 3) return poolTask(INSTR_Q, 3);
-  const [n, e] = pick(INSTRUMENTS);
-  if (lvl === 1) return { kind: 'choice', q: `Tippe auf ${n === 'Klavier' || n === 'Saxofon' || n === 'Akkordeon' ? 'das' : 'die'} ${n}.`, opts: shuffle([[n, e], ...sample(INSTRUMENTS.filter(x => x[0] !== n), 2)]).map(([a, b]) => ({ v: a, h: `<span class="opic">${b}</span>`, s: '' })), ans: n, layout: 'pic', key: 'i' + n };
-  return { kind: 'choice', q: 'Wie heißt dieses Instrument?', vis: `<div class="bigpic">${e}</div>`, opts: shuffle(textOpts([n, ...sample(INSTRUMENTS.filter(x => x[0] !== n).map(x => x[0]), 2)])), ans: n, layout: 'text', sayOpts: true, key: 'in' + n };
-};
-
-// ---------- Kunst ----------
-const K = {};
-const swatch = c => `<span class="swatch" style="background:${COLORS[c]}"></span>`;
-K.farben = lvl => {
-  const names = Object.keys(COLORS);
-  if (lvl === 1) {
-    const c = pick(names.filter(x => x !== 'Grau'));
-    return { kind: 'choice', q: `Tippe auf ${c}.`, opts: shuffle([c, ...sample(names.filter(x => x !== c), 3)]).map(x => ({ v: x, h: swatch(x), s: '' })), ans: c, layout: 'pic', key: 'fa' + c };
-  }
-  if (lvl === 2) {
-    const [thing, e, c] = pick(COLOR_OF);
-    return { kind: 'choice', q: `Welche Farbe hat ${thing}?`, vis: `<div class="bigpic">${e}</div>`, opts: shuffle([c, ...sample(names.filter(x => x !== c && !(c === 'Grau' && x === 'Weiß')), 3)]).map(x => ({ v: x, h: swatch(x), s: x })), ans: c, layout: 'pic', after: c, afterSay: `${thing[0].toUpperCase() + thing.slice(1)} ist ${c.toLowerCase()}.`, key: 'fo' + thing };
-  }
-  if (Math.random() < 0.2) return { kind: 'choice', q: 'Welche drei Farben sind die Grundfarben?', opts: shuffle([['Rot', 'Gelb', 'Blau'], ['Grün', 'Lila', 'Orange'], ['Schwarz', 'Weiß', 'Grau']]).map(t => ({ v: t.join(), h: `<span class="sw3">${t.map(swatch).join('')}</span>`, s: t.join(', ') })), ans: 'Rot,Gelb,Blau', layout: 'text', sayOpts: true, key: 'gf' };
-  const [a, b, r] = pick(MIX);
-  return { kind: 'choice', q: `Was entsteht, wenn du ${a} und ${b} mischst?`, vis: `<div class="mix">${swatch(a)}<span class="op">+</span>${swatch(b)}<span class="op">=</span><span class="swatch qm">?</span></div>`, opts: shuffle([r, ...sample(names.filter(x => x !== r && x !== a && x !== b), 2)]).map(x => ({ v: x, h: swatch(x), s: x })), ans: r, layout: 'pic', after: r, afterSay: `${a} und ${b} ergibt ${r}.`, key: 'mx' + r };
-};
-
 // ---------- Fächer ----------
 const L3 = ['Stufe 1', 'Stufe 2', 'Stufe 3'];
 const SUBJECTS = [
@@ -468,7 +411,7 @@ const SUBJECTS = [
     { id: 'zahlen', name: 'Zahlen erkennen', icon: '🔢', gen: M.zahlen, levels: ['bis 10', 'bis 20', 'Zahl und Menge'] },
     { id: 'ziffern', name: 'Zahlen schreiben', icon: '✏️', gen: M.ziffern, levels: ['0 bis 5', '5 bis 9', 'alle'] },
     { id: 'blitz', name: 'Blitzblick', icon: '⚡', gen: M.blitz, levels: ['Würfel', 'Zehnerfeld', 'Zwanzigerfeld'] },
-    { id: 'haus', name: 'Zahlenhäuser', icon: '🏠', gen: M.haus, levels: ['Dach bis 6', 'Dach bis 10', 'Dach fehlt'] },
+    { id: 'haus', name: 'Zahlenhäuser', icon: '🏠', gen: M.haus, levels: ['Dach bis 6, 2 Stockwerke', 'Dach bis 10, 3 Stockwerke', 'Dach fehlt'] },
     { id: 'zahlenstrahl', name: 'Zahlenstrahl', icon: '🐸', gen: M.zahlenstrahl, levels: ['bis 10', 'bis 20', 'Nachbarzahlen'] },
     { id: 'vergleich', name: 'Größer oder kleiner', icon: '🐊', gen: M.vergleich, levels: ['Mengen', 'bis 10', 'bis 20'] },
     { id: 'plus', name: 'Plus mit Tieren', icon: '➕', gen: M.plus, levels: ['bis 10', 'bis 20', 'über die 10'] },
@@ -504,19 +447,6 @@ const SUBJECTS = [
     { id: 'muell', name: 'Müll trennen', icon: '♻️', gen: H.muell, levels: ['3 Tonnen', '4 Tonnen', '5 Tonnen'] },
     { id: 'gefuehle', name: 'Gefühle & Miteinander', icon: '🤗', gen: H.gefuehle, levels: L3 },
     { id: 'heimat', name: 'Meine Heimat Bayern', icon: '🦁', gen: H.heimat, levels: L3 },
-  ] },
-  { id: 'musik', name: 'Musik', icon: '🎵', color: '#8b5cf6', soft: '#efe7ff', topics: [
-    { id: 'hochtief', name: 'Hoch oder tief?', icon: '🎵', gen: MU.hochtief, levels: ['ein Ton', 'zwei Töne', 'Melodie'] },
-    { id: 'laut', name: 'Laut, schnell, lang', icon: '🔊', gen: MU.laut, levels: ['laut oder leise', 'schnell oder langsam', 'lang oder kurz'] },
-    { id: 'klopfen', name: 'Trommel zählen', icon: '🥁', gen: MU.klopfen, levels: L3 },
-    { id: 'instrumente', name: 'Instrumente', icon: '🎻', gen: MU.instrumente, levels: ['finden', 'benennen', 'Wie spielt man es?'] },
-  ] },
-  { id: 'kunst', name: 'Kunst', icon: '🎨', color: '#f08c00', soft: '#fff0d9', topics: [
-    { id: 'farben', name: 'Farben', icon: '🎨', gen: K.farben, levels: ['Farben finden', 'Welche Farbe?', 'Farben mischen'] },
-    { id: 'malen', name: 'Malatelier', icon: '🖌️', special: 'paint' },
-  ] },
-  { id: 'sport', name: 'Bewegung', icon: '🤸', color: '#0ea5a4', soft: '#d8f6f5', topics: [
-    { id: 'bewegung', name: 'Tier-Bewegungspause', icon: '🐸', special: 'move' },
   ] },
 ];
 const TOPICS = {}; SUBJECTS.forEach(s => s.topics.forEach(t => { t.subject = s.id; TOPICS[t.id] = t; }));
